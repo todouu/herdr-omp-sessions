@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "OMP sessions",
+  "overlay": { "kind": "dialog", "width": 420, "height": 560 },
+  "palette": [
+    { "title": "OMP sessions", "command": "mod.open", "args": { "name": "omp-sessions" }, "words": "omp sessions resume history" }
+  ]
+}
