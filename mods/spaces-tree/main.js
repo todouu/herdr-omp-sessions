@@ -3,9 +3,10 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, checking } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, checking } from "herdr";
+import { readdir } from "fs/promises";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -162,6 +163,12 @@ export default class Spaces extends View {
     this.archived = load("sessions.archived"); // session ids hidden from the lists
     this.expanded = load("sessions.expanded"); // space ids showing every session, not just VISIBLE
     this.showArchived = load("sessions.showArchived"); // space ids listing their archived sessions
+    // Color emoji bitmaps shipped in ./emoji (<codepoints>.png). Listed once; a title's emoji without a file stays text.
+    this.emojiFiles = new Set();
+    cx.spawn(async (cx) => {
+      try { this.emojiFiles = new Set(await readdir(`${appHome()}/mods/spaces-tree/emoji`)); } catch { return; }
+      cx.notify();
+    });
     this.hidden = load("sessions.hidden"); // space ids whose sessions are fully folded away
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
@@ -438,13 +445,14 @@ export default class Spaces extends View {
     });
   }
 
-  // Sessions started in a folder this space has terminals in (or was made in). Spaces on
-  // another machine list none: their sessions are not on this disk.
+  // Sessions started in a folder this space's terminals are in now. The folder the space was made in
+  // counts only while it has no terminal with a known folder: it goes stale once the terminals cd elsewhere.
+  // Spaces on another machine list none: their sessions are not on this disk.
   sessionsOf(w, ps) {
     if (w.machine) return [];
     const tabs = new Set(w.tabs.map((x) => x.id));
     const here = new Set(ps.filter((p) => tabs.has(p.tab) && p.cwd).map((p) => p.cwd));
-    if (w.folder) here.add(w.folder);
+    if (!here.size && w.folder) here.add(w.folder);
     return this.sessions.filter((s) => here.has(s.cwd));
   }
 
@@ -452,6 +460,21 @@ export default class Spaces extends View {
     set.has(id) ? set.delete(id) : set.add(id);
     localStorage.setItem(key, JSON.stringify([...set]));
     cx.notify();
+  }
+
+  // A title's leading emoji is drawn from a bundled color PNG. As text, an emoji written as symbol + VS16
+  // (\u2638\uFE0F, \u2328\uFE0F, \u{1F5A5}\uFE0F) falls back to a monochrome symbol font and shows as a line icon.
+  // An emoji without a file is drawn as text.
+  sessionTitle(title, color) {
+    const emoji = EMOJI.exec(title)?.[0];
+    if (!emoji) return div().flex_1().min_w(0).truncate().text_color(color).child(title);
+    const name = [...emoji].map((c) => c.codePointAt(0)).filter((c) => c !== 0xfe0f).map((c) => c.toString(16)).join("-") + ".png";
+    const icon = this.emojiFiles.has(name)
+      ? image(`mods/spaces-tree/emoji/${name}`).size(14).flex_none()
+      : div().flex_none().child(emoji);
+    return h_flex().flex_1().min_w(0).gap(5).items_center()
+      .child(icon)
+      .child(div().flex_1().min_w(0).truncate().text_color(color).child(title.slice(emoji.length).trimStart()));
   }
 
   sessionRow(w, s, restore, indent, t) {
@@ -476,7 +499,7 @@ export default class Spaces extends View {
         cx.notify();
       })
       .on_click(() => run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: ["omp", "--resume", s.path] }))
-      .child(div().flex_1().min_w(0).truncate().text_color(restore ? t.dim : t.muted).child(s.title))
+      .child(this.sessionTitle(s.title, restore ? t.dim : t.muted))
       .child(hot
         ? div().id(`sess-arch-${w.id}-${s.id}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
             .text_color(t.muted).hover((x) => x.bg(t.raised).text_color(t.foreground))
