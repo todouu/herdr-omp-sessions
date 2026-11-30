@@ -5,7 +5,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, checking } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, checking, props } from "herdr";
 import { readdir } from "fs/promises";
 
 function find(node, id) {
@@ -128,6 +128,13 @@ function ago(sec) {
 
 const load = (key) => {
   try { return new Set(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { return new Set(); }
+};
+
+// The program a session's resume and a space's + start: the block's `agent` prop (a layout's
+// `"props": {"agent": "o"}`), else omp. One executable name or path; its arguments are added here.
+const agent = () => {
+  const a = props()?.agent;
+  return typeof a === "string" && a.trim() ? a.trim() : "omp";
 };
 
 export default class Spaces extends View {
@@ -498,7 +505,7 @@ export default class Spaces extends View {
         else if (this.hovered === key) this.hovered = null;
         cx.notify();
       })
-      .on_click(() => run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: ["omp", "--resume", s.path] }))
+      .on_click(() => run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: [agent(), "--resume", s.path] }))
       .child(this.sessionTitle(s.title, restore ? t.dim : t.muted))
       .child(hot
         ? div().id(`sess-arch-${w.id}-${s.id}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
@@ -518,7 +525,7 @@ export default class Spaces extends View {
       .on_mouse_down("left", (_e, cx) => {
         cx.stop_propagation();
         const folder = w.machine ? null : place(w, ps);
-        run("tab.new", { space: w.id, ...(folder ? { folder } : {}), argv: ["omp"] });
+        run("tab.new", { space: w.id, ...(folder ? { folder } : {}), argv: [agent()] });
       })
       .child(svg("mods/workspace-chrome/plus.svg").size(12));
   }

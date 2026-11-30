@@ -37,8 +37,18 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 ## Requirements
 
 - Herdr app (built against the shipped `spaces` mod 0.1.18).
-- `omp` on `PATH`, with sessions under `~/.omp/agent/sessions/<project>/*.jsonl`.
+- `omp` on `PATH`, with sessions under `~/.omp/agent/sessions/<project>/*.jsonl`. To start something else (a wrapper that injects keys, say), see "Another command" below.
 - `sh`, `find`, `stat`, `head` (the mod scans session files through them every 10 s).
+
+## Another command
+
+`+` and Resume start `omp`. To start a wrapper instead, set the `agent` prop on the `spaces` block of `~/.config/herdr-app/layouts/Herdr-omp.json`:
+
+```json
+"content": { "mod": "spaces-tree", "props": { "agent": "o" } }
+```
+
+The value is one executable name or path (no arguments). The mod adds its own: `--resume <file>` for a session, nothing for `+`. The wrapper must pass its arguments through (`exec omp "$@"`) and be on herdr-core's `PATH`; use an absolute path otherwise.
 
 ## Notes
 
