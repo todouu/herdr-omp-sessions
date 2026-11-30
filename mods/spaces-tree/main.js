@@ -486,6 +486,20 @@ export default class Spaces extends View {
         : div().flex_none().text_size(11).text_color(t.dim).child(ago(s.mtime)));
   }
 
+  // The + left of the chevron: starts an omp agent as a new tab of that space, in the folder the space is in now.
+  // Like the chevron it acts on press and stops it, so the row never selects or starts a drag.
+  newButton(w, ps, t) {
+    return div().id(`space-agent-${w.id}`).flex_none().size(20).flex().items_center().justify_center().rounded(4)
+      .text_color(t.dim).hover((x) => x.bg(t.raised).text_color(t.foreground))
+      .tooltip("New agent in this space")
+      .on_mouse_down("left", (_e, cx) => {
+        cx.stop_propagation();
+        const folder = w.machine ? null : place(w, ps);
+        run("tab.new", { space: w.id, ...(folder ? { folder } : {}), argv: ["omp"] });
+      })
+      .child(svg("mods/workspace-chrome/plus.svg").size(12));
+  }
+
   // The chevron at the right end of a space row: folds that space's sessions away, or brings them back.
   // It acts on press and stops it, so the row's own press (select, drag to reorder) never sees it.
   foldButton(w, folded, t) {
@@ -501,9 +515,10 @@ export default class Spaces extends View {
   withSessions(r, ps, t) {
     const { w, tree } = r;
     const all = this.sessionsOf(w, ps);
-    if (!all.length) return this.row(r, t);
+    const add = this.newButton(w, ps, t);
+    if (!all.length) return this.row(r, t, add);
     const folded = this.hidden.has(w.id);
-    const row = this.row(r, t, this.foldButton(w, folded, t));
+    const row = this.row(r, t, h_flex().flex_none().gap(2).items_center().child(add).child(this.foldButton(w, folded, t)));
     if (folded) return row;
     const gone = all.filter((s) => this.archived.has(s.id)).length;
     const archivedView = this.showArchived.has(w.id) && gone > 0;

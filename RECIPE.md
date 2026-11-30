@@ -1,6 +1,6 @@
 # Spaces tree
 
-The Spaces sidebar turns into a tree. Under each space row sit that space's OMP (oh-my-pi) sessions, newest first. Five show by default, the rest fold behind "Show N more". Hovering a session swaps its age for an archive button, and archived sessions live behind "Archived N" with a Restore button. A chevron at the right end of the space row hides all of that space's sessions at once. Clicking a session resumes it in a new tab of that space.
+The Spaces sidebar turns into a tree. Under each space row sit that space's OMP (oh-my-pi) sessions, newest first. Five show by default, the rest fold behind "Show N more". Hovering a session swaps its age for an archive button, and archived sessions live behind "Archived N" with a Restore button. At the right end of the space row, a `+` starts a new omp agent in that space and a chevron hides all of that space's sessions at once. Clicking a session resumes it in a new tab of that space.
 
 ![Spaces tree](preview.png)
 
@@ -10,7 +10,7 @@ The mod is the shipped `spaces` sidebar plus a block of rows under each space. E
 
 Top to bottom, per space:
 
-1. **Space row**: the shipped row. Colored avatar, name, git tail. Height 30px (28px for a nested worktree). When the space has sessions, a 20px chevron button ends the row (`chevron-down.svg` while the sessions show, `chevron-right.svg` while hidden, 11px, `t.dim`; hover paints `t.raised` and `t.foreground`).
+1. **Space row**: the shipped row. Colored avatar, name, git tail. Height 30px (28px for a nested worktree). Two 20px buttons end the row, 2px apart. A `+` (`plus.svg`, 12px) is always there. When the space has sessions, a chevron follows it (`chevron-down.svg` while the sessions show, `chevron-right.svg` while hidden, 11px). Both are `t.dim`; hover paints `t.raised` and `t.foreground`.
 2. **Session rows**, up to 5: 24px high, `text_size(12)`, left padding 35px (52px under a worktree row), right padding 8px, 6px gap. The title is `t.muted`, truncated, and fills the row. The right end shows the age (`now`, `5m`, `3h`, `2d`, `1mo`) in `t.dim`, 11px. Hover paints `t.hover`.
 3. **Link line**, 22px high, left padding `indent - 6`, 11px `t.dim` text. Shown only when it has something to say:
    - `Show N more` (N = sessions beyond 5) or `Show less`. It appears when there are more than 5 live sessions.
@@ -26,7 +26,8 @@ A space with no matching sessions draws just its row. A space on another machine
 - **Hover a session**: the right-hand age becomes a 18px archive button (`mods/workspace-chrome/archive.svg`, 12px). Tooltip "Archive". Clicking it stops propagation (the session does not open) and adds the session id to the archived set. The session disappears from the list and the `Archived N` link appears.
 - **Archived view**: `Archived N` flips the space into a list of only its archived sessions, titles in `t.dim`, no 5-row cap. The button reads "Restore" and removes the id from the archived set. `Back to sessions` returns. When the last archived session is restored the view falls back to the normal list.
 - **More**: `Show N more` lists every live session of that space; `Show less` goes back to 5.
-- **Hide**: the chevron on the space row hides every session row and link line of that space, leaving only the row; the chevron turns right and its tooltip reads "Show sessions" (otherwise "Hide sessions"). Clicking it again brings back the list exactly as it was, including "Show more" and the archived view. The button acts on mouse-down and stops the event, so it never selects the space or starts a drag to reorder. Spaces with no sessions have no button.
+- **Hide**: the chevron on the space row hides every session row and link line of that space, leaving only the row; the chevron turns right and its tooltip reads "Show sessions" (otherwise "Hide sessions"). Clicking it again brings back the list exactly as it was, including "Show more" and the archived view. The button acts on mouse-down and stops the event, so it never selects the space or starts a drag to reorder. Spaces with no sessions have no chevron.
+- **New agent**: the `+` on the space row (tooltip "New agent in this space") runs `run("tab.new", { space: w.id, folder, argv: ["omp"] })`: a new tab in that space with a fresh omp, in the folder the space is in now (`place(w, ps)`: its first terminal's live folder, else the folder it was made in). On a space of another machine `folder` is left out, so the machine's default folder is used. Like the chevron it acts on mouse-down and stops the event. It shows on every space, with or without sessions.
 - **Persistence**: four sets in the mod's `localStorage`, JSON arrays: `sessions.archived` (session ids, global), `sessions.expanded` (space ids), `sessions.showArchived` (space ids), `sessions.hidden` (space ids). They survive restarts. Archiving never touches the session file.
 - **Refresh**: a scan every 10 s. A scan is skipped while the window is not visible, except the first one. The age labels re-render every 60 s. A scan error is logged with `console.log`, the old list stays.
 - **Agent statuses**: the session rows do not show working/blocked/done/idle. Status stays in the `agents` list and in the shipped space row.
@@ -54,14 +55,15 @@ herdr-app do mod.clone '{"name":"spaces","as":"spaces-tree"}'
   - `sessionsOf(w, ps)`: the matching rule above. Returns `[]` when `w.machine` is set. `ps` is `panes()`, read once per render.
   - `flip(key, set, id, cx)`: toggle `id` in `set`, write the array back to `localStorage[key]`, `cx.notify()`.
   - `sessionRow(w, s, restore, indent, t)`: the 24px row. Element id `sess-<space>-<session>`, tooltip is the session's `cwd`, `on_hover` sets and clears `this.hovered` (key `<space id>:<session id>`) with `cx.notify()`. The archive button's id is `sess-arch-<space>-<session>`.
+  - `newButton(w, ps, t)`: the `+`. `div().id("space-agent-<space>")`, 20px square, 4px radius, centered 12px `mods/workspace-chrome/plus.svg`, tooltip "New agent in this space". `on_mouse_down("left", …)` stops propagation, then calls `run("tab.new", { space: w.id, ...(folder ? { folder } : {}), argv: ["omp"] })` with `folder = w.machine ? null : place(w, ps)`.
   - `foldButton(w, folded, t)`: the chevron. `div().id("sess-fold-<space>")`, 20px square, 4px radius, centered 11px chevron svg from `mods/workspace-chrome`. `on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.flip("sessions.hidden", this.hidden, w.id, cx); })`.
-  - `withSessions(r, ps, t)` (with `{w, tree} = r`): when the space has no sessions, returns `this.row(r, t)` unchanged. Otherwise builds `this.row(r, t, this.foldButton(w, folded, t))`; if the space is in `hidden`, returns that row alone. Else returns a `v_flex().flex_none().pb(2)` holding the row, the session rows and the link line. It is one child per space, so the list's `scroll_to_item` indexes (`activeAt`) stay per space and need no change.
+  - `withSessions(r, ps, t)` (with `{w, tree} = r`): builds `add = this.newButton(w, ps, t)`. When the space has no sessions, returns `this.row(r, t, add)`. Otherwise builds `this.row(r, t, h_flex().flex_none().gap(2).items_center().child(add).child(this.foldButton(w, folded, t)))`; if the space is in `hidden`, returns that row alone. Else returns a `v_flex().flex_none().pb(2)` holding the row, the session rows and the link line. It is one child per space, so the list's `scroll_to_item` indexes (`activeAt`) stay per space and need no change.
   - `row({w, i, g, tree}, t, tail = null)`: the shipped method with one new parameter. When `tail` is set, append it as the last child of the row's inner `h_flex()`, after the git tail.
 - **One edit in `grouped(t, collapsed)`**: read `const ps = panes();` once and change `draw` to `collapsed ? this.compact(r, t) : this.withSessions(r, ps, t)`.
 - **One edit in `render()`**: give the scrolling list container an id, `.id("space-list")`, and replace its `on_size_change` handler with one that remembers the last size (`this.listSize`) and calls `this.scroll.scroll_to_item(this.activeAt); cx.notify();` only when width or height differs from it, and `this.activeAt >= 0`.
 - **Shipped parts used as is**: `workspace-chrome/archive.svg` for the button. It is Herdr's own file, so the mod ships no art.
 - **herdr functions**: `spaces()`, `panes()`, `run("tab.new", ...)`, `exec`, `home`, `window`, `checking`, `theme`, `localStorage`. No new overlay or command.
-- **Programs run**: `sh`, `find`, `stat`, `head` through `exec` every 10 s, and the shipped mod's own `git` and `hc` calls. It reads `~/.omp/agent/sessions`, outside its folder. Clicking a row starts `omp`.
+- **Programs run**: `sh`, `find`, `stat`, `head` through `exec` every 10 s, and the shipped mod's own `git` and `hc` calls. It reads `~/.omp/agent/sessions`, outside its folder. Clicking a session row or a space's `+` starts `omp`.
 
 To use it, clone a layout and point its spaces block at the mod:
 
@@ -88,6 +90,8 @@ In `layouts/main-tree.json`, set the block with `"id": "spaces"` to `"content": 
 - **The list must not re-scroll on every render.** The shipped `on_size_change` handler calls `scroll_to_item(activeAt)` unconditionally, and without a stable `.id()` it reports the initial size again after each re-render. Each 10 s scan that changed something and each 60 s age refresh then pulled the list back to the active space, so scrolling down through an expanded list snapped back after a while. Keep the id and the size comparison from the render edit above.
 - **The chevron must act on mouse-down.** The space row selects on mouse-up and starts reordering on mouse-down. A plain `on_click` on the button would still let the row see the press.
 - **Key hover by space and session, not session alone.** Two spaces with the same folder list the same session. A hover key of only the session id made the archive button show on both rows at once.
+- **Buttons on the row must act on mouse-down, both of them.** The `+` has the same constraint as the chevron: the row selects on mouse-up and starts reordering on mouse-down, so an `on_click` button would still select the space.
+- **`+` on a remote space.** The local folder may not exist on the other machine, so `folder` is omitted there. Without `omp` on that machine's `PATH` the new tab's terminal exits with an error.
 
 ## Done when
 
@@ -98,6 +102,7 @@ In `layouts/main-tree.json`, set the block with `"id": "spaces"` to `"content": 
 - Hovering a session shows the archive button; clicking it removes the row and adds `Archived 1` to the space. `Archived 1` lists it, the button now restores it, and `Back to sessions` returns.
 - After a restart of the app the archived set and the expanded spaces are the same.
 - Clicking the chevron on a space with sessions removes its session rows and link line and turns the chevron right. Clicking again restores them. The space is not selected and not dragged, and the state survives an app restart.
+- Clicking `+` on a space opens a new tab in that same space running `omp` in the folder of the space's first terminal. The space is not selected and not dragged. The `+` shows on spaces with no sessions too.
 - Leaving a list scrolled down for over a minute, with `Show N more` open, does not move it back to the top.
 - Clicking a session opens a new tab in that space running `omp --resume <that session's file>`.
 - Dragging a space row, right-clicking it and switching spaces still work as in the shipped sidebar.
