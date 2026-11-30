@@ -162,6 +162,7 @@ export default class Spaces extends View {
     this.archived = load("sessions.archived"); // session ids hidden from the lists
     this.expanded = load("sessions.expanded"); // space ids showing every session, not just VISIBLE
     this.showArchived = load("sessions.showArchived"); // space ids listing their archived sessions
+    this.hidden = load("sessions.hidden"); // space ids whose sessions are fully folded away
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
@@ -454,7 +455,8 @@ export default class Spaces extends View {
   }
 
   sessionRow(w, s, restore, indent, t) {
-    const hot = this.hovered === s.id;
+    const key = `${w.id}:${s.id}`; // the same session can sit under two spaces that share a folder
+    const hot = this.hovered === key;
     return h_flex()
       .id(`sess-${w.id}-${s.id}`)
       .h(24)
@@ -469,14 +471,14 @@ export default class Spaces extends View {
       .hover((x) => x.bg(t.hover))
       .tooltip(s.cwd)
       .on_hover((over, cx) => {
-        if (over) this.hovered = s.id;
-        else if (this.hovered === s.id) this.hovered = null;
+        if (over) this.hovered = key;
+        else if (this.hovered === key) this.hovered = null;
         cx.notify();
       })
       .on_click(() => run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: ["omp", "--resume", s.path] }))
       .child(div().flex_1().min_w(0).truncate().text_color(restore ? t.dim : t.muted).child(s.title))
       .child(hot
-        ? div().id(`sess-arch-${s.id}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
+        ? div().id(`sess-arch-${w.id}-${s.id}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
             .text_color(t.muted).hover((x) => x.bg(t.raised).text_color(t.foreground))
             .tooltip(restore ? "Restore" : "Archive")
             .on_click((_e, cx) => { cx.stop_propagation(); this.flip("sessions.archived", this.archived, s.id, cx); })
@@ -484,11 +486,25 @@ export default class Spaces extends View {
         : div().flex_none().text_size(11).text_color(t.dim).child(ago(s.mtime)));
   }
 
+  // The chevron at the right end of a space row: folds that space's sessions away, or brings them back.
+  // It acts on press and stops it, so the row's own press (select, drag to reorder) never sees it.
+  foldButton(w, folded, t) {
+    return div().id(`sess-fold-${w.id}`).flex_none().size(20).flex().items_center().justify_center().rounded(4)
+      .text_color(t.dim).hover((x) => x.bg(t.raised).text_color(t.foreground))
+      .tooltip(folded ? "Show sessions" : "Hide sessions")
+      .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.flip("sessions.hidden", this.hidden, w.id, cx); })
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11));
+  }
+
   // A space row with its omp sessions below it: VISIBLE newest, the rest behind "Show N more",
   // archived ones behind "Archived N". One child, so the list's scroll indexes stay per space.
-  withSessions({ w, tree }, row, ps, t) {
+  withSessions(r, ps, t) {
+    const { w, tree } = r;
     const all = this.sessionsOf(w, ps);
-    if (!all.length) return row;
+    if (!all.length) return this.row(r, t);
+    const folded = this.hidden.has(w.id);
+    const row = this.row(r, t, this.foldButton(w, folded, t));
+    if (folded) return row;
     const gone = all.filter((s) => this.archived.has(s.id)).length;
     const archivedView = this.showArchived.has(w.id) && gone > 0;
     const list = all.filter((s) => this.archived.has(s.id) === archivedView);
@@ -517,7 +533,7 @@ export default class Spaces extends View {
   grouped(t, collapsed) {
     const rows = this.ordered();
     const ps = panes();
-    const draw = (r) => (collapsed ? this.compact(r, t) : this.withSessions(r, this.row(r, t), ps, t));
+    const draw = (r) => (collapsed ? this.compact(r, t) : this.withSessions(r, ps, t));
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
     this.activeAt = -1;
@@ -626,7 +642,7 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree }, t) {
+  row({ w, i, g, tree }, t, tail = null) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
@@ -679,7 +695,8 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when(Boolean(tail), (el) => el.child(tail)),
       );
   }
 
@@ -728,9 +745,17 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child("Spaces"))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
-      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      .child(v_flex().id("space-list").flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
-        .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
+        // Only a real size change re-reveals: the handler also reports the initial size, and a re-render must not scroll.
+        .on_size_change((size, cx) => {
+          const last = this.listSize;
+          this.listSize = size;
+          if (last && (last.width !== size.width || last.height !== size.height) && this.activeAt >= 0) {
+            this.scroll.scroll_to_item(this.activeAt);
+            cx.notify();
+          }
+        })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
         .children(list));
   }
