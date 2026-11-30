@@ -67,7 +67,7 @@ herdr-app do mod.clone '{"name":"spaces","as":"spaces-tree"}'
 - **Programs run**: `sh`, `find`, `stat`, `head` through `exec` every 10 s, and the shipped mod's own `git` and `hc` calls. It reads `~/.omp/agent/sessions`, outside its folder. Clicking a session row or a space's `+` starts the `agent` program (`omp` by default).
 - **The `agent` prop**: a module-level `const agent = () => { const a = props()?.agent; return typeof a === "string" && a.trim() ? a.trim() : "omp"; };`. It is one executable name or path; the mod adds the arguments (`--resume <file>` for a session). Set it on the layout block: `"content": { "mod": "spaces-tree", "props": { "agent": "o" } }`. A wrapper script must pass its arguments on (`exec omp "$@"`), or resuming a session loses the file. The name must resolve on herdr-core's `PATH`; an absolute path always works.
 
-The repo ships the layout as `layouts/Herdr-omp.json`: the shipped `main` layout (0.1.18) with the block `"id": "spaces"` set to `"content": { "mod": "spaces-tree" }`. Nothing else differs. Copy it to `~/.config/herdr-app/layouts/` and run `layout.switch {name: "Herdr-omp"}`; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
+The repo ships the layout as `layouts/Herdr-omp.json`: the shipped `main` layout (0.1.18) with two differences. The block `"id": "spaces"` is set to `"content": { "mod": "spaces-tree" }`, and the root has `"toast": "desktop-toast"` (see below). Copy it to `~/.config/herdr-app/layouts/` and run `layout.switch {name: "Herdr-omp"}`; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
 
 To build it by hand instead, clone the shipped layout and point its spaces block at the mod:
 
@@ -75,7 +75,17 @@ To build it by hand instead, clone the shipped layout and point its spaces block
 herdr-app do layout.clone '{"name":"main","as":"Herdr-omp"}'
 ```
 
-In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }`, then `layout.switch {name: "Herdr-omp"}`.
+In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }` and add `"toast": "desktop-toast"` to the root, then `layout.switch {name: "Herdr-omp"}`.
+
+### The `desktop-toast` mod
+
+`mods/desktop-toast/` sends every Herdr notification (an agent needs you or finished, and every `notify()`) to the desktop's notification center instead of drawing it inside the window, so it shows when the window is not in front. Only if `notify-send` fails is it drawn in the window. The layout root's `"toast": "desktop-toast"` chooses it in place of the shipped `toast`; delete that line to go back. Two files: `mod.json` is `{ "place": "none", "title": "Desktop toast" }`, `main.js` default-exports `class DesktopToast extends View` using `View, div, image` from `gpui-kit`, `v_flex, h_flex` from `gpui-base`, and `exec, props, closeOverlay, run, theme, appHome, checking` from `herdr`.
+
+- **`init`**: returns at once when `checking()`. Otherwise builds `notify-send` arguments from `props()` (`title, body, level, icon, action, overlay`): `-a Herdr`; `-u critical` for level `error`, else `-u normal`; `-t 16000` for `error`, else `-t 8000`; `-i <icon>` when there is an icon (a relative path is resolved against `appHome()`); then `-- <title> <body>`. The body is XML-escaped (`&`, `<`, `>`), because GNOME renders it as markup; the title is passed as is, because GNOME shows it as plain text.
+- **Action**: when `props().action.name` is set, it adds `-A default=Open --wait`. `notify-send` then waits until the banner closes and prints `default` if it was clicked, and the mod runs `run(action.name, action.args ?? {})`.
+- **Run**: `exec("notify-send", args, { timeout: 600000 })` inside `cx.spawn`. On exit code 0 it calls `closeOverlay(props().overlay)`.
+- **Fallback**: if `notify-send` is missing or exits non-zero, it logs with `console.log` and `render()` draws the shipped toast layout inside the window (a `t.popover` row, 18px side padding, status dot or icon, 13px semibold title, 12px `t.muted` body, click runs the action and closes). Without a failure `render()` returns an empty `div().size_full()`.
+- **Assumes** a desktop notification daemon on the session bus and `notify-send` on `PATH`. Built and checked against `notify-send` 0.8.8 and GNOME Shell 50.1 on Linux.
 
 ## Watch out
 
@@ -115,3 +125,5 @@ In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": 
 - Dragging a space row, right-clicking it and switching spaces still work as in the shipped sidebar.
 - A session title starting with `🗂️`, `🏷️`, `⌨️` or `🖥️` shows a color emoji, not a line icon.
 - A space whose terminals have moved to another folder lists only sessions of the folders they are in now, not those of the folder it was created in.
+- With `"toast": "desktop-toast"` in the layout root, a notification posted from a mod (`notify({ title: "a <b> & c", body: "x" })`) reaches the desktop as a call to `org.freedesktop.Notifications.Notify` with app name `Herdr` and the title unescaped (`dbus-monitor "interface='org.freedesktop.Notifications'"` shows it).
+- `herdr-app check mods/desktop-toast` exits 0.

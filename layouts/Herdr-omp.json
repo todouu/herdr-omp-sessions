@@ -180,6 +180,7 @@
     "color": "border"
   },
   "titlebar": "none",
+  "toast": "desktop-toast",
   "traffic_lights": [
     12,
     16

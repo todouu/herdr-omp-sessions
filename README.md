@@ -12,16 +12,17 @@ Paste this into your agent running in Herdr:
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/todouu/herdr-omp-sessions
 ```
 
-The agent copies `mods/spaces-tree/` and `layouts/Herdr-omp.json` into `~/.config/herdr-app/`, runs `herdr-app check`, and switches to the layout. Your own layout stays as it was; `ctrl-shift-l` switches back, and deleting the two copied items removes it.
+The agent copies `mods/spaces-tree/`, `mods/desktop-toast/` and `layouts/Herdr-omp.json` into `~/.config/herdr-app/`, runs `herdr-app check`, and switches to the layout. Your own layout stays as it was; `ctrl-shift-l` switches back, and deleting the copied items removes it.
 
 ### By hand
 
 ```sh
 git clone https://github.com/todouu/herdr-omp-sessions
 cd herdr-omp-sessions
-cp -r mods/spaces-tree ~/.config/herdr-app/mods/
+cp -r mods/spaces-tree mods/desktop-toast ~/.config/herdr-app/mods/
 cp layouts/Herdr-omp.json ~/.config/herdr-app/layouts/
 herdr-app check ~/.config/herdr-app/mods/spaces-tree
+herdr-app check ~/.config/herdr-app/mods/desktop-toast
 herdr-app do layout.switch '{"name":"Herdr-omp"}'
 ```
 
@@ -33,12 +34,14 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 - **New agent.** The `+` on a space row starts a new `omp` tab in that space, in the folder its first terminal is in.
 - **Resume.** Clicking a session runs `omp --resume <file>` in a new tab of that space.
 - **Color emoji.** Titles start with an emoji; they are drawn from 64 bundled PNGs because Herdr's text renderer shows many of them (☸️ 🗂️ 🖥️) as line icons.
+- **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center through `notify-send` instead of the in-window toast. Clicking the banner's Open button runs the notification's action, such as jumping to the agent. If `notify-send` can't run, the notification is drawn inside the window as before.
 
 ## Requirements
 
 - Herdr app (built against the shipped `spaces` mod 0.1.18).
 - `omp` on `PATH`, with sessions under `~/.omp/agent/sessions/<project>/*.jsonl`. To start something else (a wrapper that injects keys, say), see "Another command" below.
 - `sh`, `find`, `stat`, `head` (the mod scans session files through them every 10 s).
+- `notify-send` and a notification daemon for system notifications. Without them the notification is shown in the window as before.
 
 ## Another command
 
@@ -49,6 +52,10 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 ```
 
 The value is one executable name or path (no arguments). The mod adds its own: `--resume <file>` for a session, nothing for `+`. The wrapper must pass its arguments through (`exec omp "$@"`) and be on herdr-core's `PATH`; use an absolute path otherwise.
+
+## System notifications off
+
+`desktop-toast` is chosen by the `"toast": "desktop-toast"` line in the root of `~/.config/herdr-app/layouts/Herdr-omp.json`. Delete that line to get Herdr's own in-window notifications back.
 
 ## Notes
 
