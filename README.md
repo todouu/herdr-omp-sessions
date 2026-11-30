@@ -1,0 +1,48 @@
+# Herdr omp
+
+A Herdr layout whose Spaces sidebar is a tree. Under each space sit its [OMP](https://github.com/can1357/oh-my-pi) sessions, newest first. Five show by default and the rest fold behind "Show N more". Hover a session to archive it, click one to resume it in a new tab of that space.
+
+![Herdr omp](preview.png)
+
+## Install
+
+Paste this into your agent running in Herdr:
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/todouu/herdr-omp-sessions
+```
+
+The agent copies `mods/spaces-tree/` and `layouts/Herdr-omp.json` into `~/.config/herdr-app/`, runs `herdr-app check`, and switches to the layout. Your own layout stays as it was; `ctrl-shift-l` switches back, and deleting the two copied items removes it.
+
+### By hand
+
+```sh
+git clone https://github.com/todouu/herdr-omp-sessions
+cd herdr-omp-sessions
+cp -r mods/spaces-tree ~/.config/herdr-app/mods/
+cp layouts/Herdr-omp.json ~/.config/herdr-app/layouts/
+herdr-app check ~/.config/herdr-app/mods/spaces-tree
+herdr-app do layout.switch '{"name":"Herdr-omp"}'
+```
+
+## What it does
+
+- **Session tree.** A session belongs to a space when its working folder equals the live folder of one of the space's terminals (the folder the space was made in counts only while no terminal reports one).
+- **Fold.** Five sessions per space, `Show N more` / `Show less` for the rest. The chevron at the right end of a space row hides all of that space's sessions.
+- **Archive.** Hover a session and click the archive button. `Archived N` lists them, where the same button restores. Archiving only hides the session in the sidebar; the session file is never touched.
+- **New agent.** The `+` on a space row starts a new `omp` tab in that space, in the folder its first terminal is in.
+- **Resume.** Clicking a session runs `omp --resume <file>` in a new tab of that space.
+- **Color emoji.** Titles start with an emoji; they are drawn from 64 bundled PNGs because Herdr's text renderer shows many of them (☸️ 🗂️ 🖥️) as line icons.
+
+## Requirements
+
+- Herdr app (built against the shipped `spaces` mod 0.1.18).
+- `omp` on `PATH`, with sessions under `~/.omp/agent/sessions/<project>/*.jsonl`.
+- `sh`, `find`, `stat`, `head` (the mod scans session files through them every 10 s).
+
+## Notes
+
+- Sessions of spaces on another machine are not listed; their files are not on this disk.
+- Archive state lives in the mod's `localStorage` and is global per session, not per space.
+- `spaces-tree` is a clone of Herdr's `spaces` mod and is not updated when Herdr updates its own.
+- Full build brief for another agent: [RECIPE.md](RECIPE.md).
