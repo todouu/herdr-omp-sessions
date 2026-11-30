@@ -22,7 +22,10 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 // argv: title, body, icon, urgency (1 normal, 2 critical), timeout ms, action name ("" for none),
 // action args as JSON. The parent posts the notification and exits 0 (or 1 with the reason on stderr);
 // the forked child, detached from the pipes exec reads, waits for a click on "default" and runs
-// `herdr-app do <action> <args>`. It quits when the notification closes or after WAIT_S seconds.
+// `herdr-app do <action> <args>`. It then asks the GNOME Shell extension "Activate Window By Title"
+// to raise the herdr-app window; without the extension that call fails and is ignored (the window
+// stays where it is, because GNOME on Wayland refuses an app raising itself). It quits when the
+// notification closes or after WAIT_S seconds.
 const NOTIFY = String.raw`
 import os, subprocess, sys
 title, body, icon, urgency, timeout, name, args = sys.argv[1:8]
@@ -49,6 +52,11 @@ try:
         if signal == "ActionInvoked":
             if name and v[1] == "default":
                 subprocess.run(["herdr-app", "do", name, args])
+                try:
+                    bus.call_sync("org.gnome.Shell", "/de/lucaswerkmeister/ActivateWindowByTitle", "de.lucaswerkmeister.ActivateWindowByTitle",
+                        "activateByWmClass", GLib.Variant("(s)", ("herdr-app",)), GLib.VariantType("(b)"), Gio.DBusCallFlags.NONE, 2000, None)
+                except Exception:
+                    pass
             loop.quit()
         elif signal == "NotificationClosed":
             loop.quit()
