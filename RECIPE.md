@@ -66,13 +66,15 @@ herdr-app do mod.clone '{"name":"spaces","as":"spaces-tree"}'
 - **herdr functions**: `spaces()`, `panes()`, `run("tab.new", ...)`, `exec`, `home`, `appHome`, `window`, `checking`, `theme`, `localStorage`, plus `readdir` from `fs/promises` and `image` from `gpui-kit`. No new overlay or command.
 - **Programs run**: `sh`, `find`, `stat`, `head` through `exec` every 10 s, and the shipped mod's own `git` and `hc` calls. It reads `~/.omp/agent/sessions`, outside its folder. Clicking a session row or a space's `+` starts `omp`.
 
-To use it, clone a layout and point its spaces block at the mod:
+The repo ships the layout as `layouts/Herdr-omp.json`: the shipped `main` layout (0.1.18) with the block `"id": "spaces"` set to `"content": { "mod": "spaces-tree" }`. Nothing else differs. Copy it to `~/.config/herdr-app/layouts/` and run `layout.switch {name: "Herdr-omp"}`; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
+
+To build it by hand instead, clone the shipped layout and point its spaces block at the mod:
 
 ```sh
 herdr-app do layout.clone '{"name":"main","as":"Herdr-omp"}'
 ```
 
-In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }`. `layout.switch {name: "Herdr-omp"}` shows it; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
+In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }`, then `layout.switch {name: "Herdr-omp"}`.
 
 ## Watch out
 
