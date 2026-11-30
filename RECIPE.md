@@ -69,10 +69,10 @@ herdr-app do mod.clone '{"name":"spaces","as":"spaces-tree"}'
 To use it, clone a layout and point its spaces block at the mod:
 
 ```sh
-herdr-app do layout.clone '{"name":"main","as":"main-tree"}'
+herdr-app do layout.clone '{"name":"main","as":"Herdr-omp"}'
 ```
 
-In `layouts/main-tree.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }`. `layout.switch {name: "main-tree"}` shows it; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
+In `layouts/Herdr-omp.json`, set the block with `"id": "spaces"` to `"content": { "mod": "spaces-tree" }`. `layout.switch {name: "Herdr-omp"}` shows it; `ctrl-shift-l` cycles back. No `keys.json` entries are needed.
 
 ## Watch out
 
@@ -100,7 +100,7 @@ In `layouts/main-tree.json`, set the block with `"id": "spaces"` to `"content": 
 ## Done when
 
 - `herdr-app check mods/spaces-tree` exits 0.
-- `herdr-app status` shows no errors after `layout.switch {name: "main-tree"}`.
+- `herdr-app status` shows no errors after `layout.switch {name: "Herdr-omp"}`.
 - A space whose folder has OMP sessions shows up to 5 of them under its row, newest first, with ages on the right. A space with none looks exactly like the shipped one.
 - With more than 5 sessions, `Show N more` lists them all and `Show less` returns to 5.
 - Hovering a session shows the archive button; clicking it removes the row and adds `Archived 1` to the space. `Archived 1` lists it, the button now restores it, and `Back to sessions` returns.
