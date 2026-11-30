@@ -34,14 +34,14 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 - **New agent.** The `+` on a space row starts a new `omp` tab in that space, in the folder its first terminal is in.
 - **Resume.** Clicking a session runs `omp --resume <file>` in a new tab of that space.
 - **Color emoji.** Titles start with an emoji; they are drawn from 64 bundled PNGs because Herdr's text renderer shows many of them (☸️ 🗂️ 🖥️) as line icons.
-- **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center through `notify-send` instead of the in-window toast. They only remind you: clicking the banner does not jump to Herdr, because GNOME on Wayland does not let the app raise itself reliably. If `notify-send` can't run, the notification is drawn inside the window as before, and clicking that one runs its action.
+- **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center instead of the in-window toast. Clicking one runs its action, so Herdr switches to that agent. It does not raise the window: GNOME on Wayland refuses that reliably, so if Herdr is behind other windows, bring it forward yourself. If the notification can't be posted, the in-window toast is used as before.
 
 ## Requirements
 
 - Herdr app (built against the shipped `spaces` mod 0.1.18).
 - `omp` on `PATH`, with sessions under `~/.omp/agent/sessions/<project>/*.jsonl`. To start something else (a wrapper that injects keys, say), see "Another command" below.
 - `sh`, `find`, `stat`, `head` (the mod scans session files through them every 10 s).
-- `notify-send` and a notification daemon for system notifications. Without them the notification is shown in the window as before.
+- `python3` with `gi` (python3-gi) and a notification daemon for system notifications, plus `notify-send` as a reminder-only fallback. Without them the notification is shown in the window as before. Tried on GNOME 50 only.
 
 ## Another command
 
