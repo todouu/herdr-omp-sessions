@@ -34,7 +34,7 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 - **New agent.** The `+` on a space row starts a new `omp` tab in that space, in the folder its first terminal is in.
 - **Resume.** Clicking a session runs `omp --resume <file>` in a new tab of that space.
 - **Color emoji.** Titles start with an emoji; they are drawn from 64 bundled PNGs because Herdr's text renderer shows many of them (☸️ 🗂️ 🖥️) as line icons.
-- **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center through `notify-send` instead of the in-window toast. Clicking the banner's Open button runs the notification's action, such as jumping to the agent. If `notify-send` can't run, the notification is drawn inside the window as before.
+- **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center through `notify-send` instead of the in-window toast. They only remind you: clicking the banner does not jump to Herdr, because GNOME on Wayland does not let the app raise itself reliably. If `notify-send` can't run, the notification is drawn inside the window as before, and clicking that one runs its action.
 
 ## Requirements
 
