@@ -1,6 +1,6 @@
 # Herdr omp
 
-A Herdr layout whose Spaces sidebar is a tree. Under each space sit its [OMP](https://github.com/can1357/oh-my-pi) sessions, newest first. Five show by default and the rest fold behind "Show N more". Hover a session to archive it, click one to resume it in a new tab of that space.
+A Herdr layout whose Spaces sidebar is a tree. Under each space sit its [OMP](https://github.com/can1357/oh-my-pi) sessions, newest first. Five show by default and the rest fold behind "Show N more". Hover a session to archive it, click one to go to its agent, or to resume it in a new tab of that space when no agent has it open.
 
 ![Herdr omp](preview.png)
 
@@ -32,7 +32,7 @@ herdr-app do layout.switch '{"name":"Herdr-omp"}'
 - **Fold.** Five sessions per space, `Show N more` / `Show less` for the rest. The chevron at the right end of a space row hides all of that space's sessions.
 - **Archive.** Hover a session and click the archive button. `Archived N` lists them, where the same button restores. Archiving only hides the session in the sidebar; the session file is never touched.
 - **New agent.** The `+` on a space row starts a new `omp` tab in that space, in the folder its first terminal is in.
-- **Resume.** Clicking a session runs `omp --resume <file>` in a new tab of that space.
+- **Resume.** Clicking a session shows the agent that already has it open, in any space, if the agents list has one. Otherwise it runs `omp --resume <file>` in a new tab of that space.
 - **Color emoji.** Titles start with an emoji; they are drawn from 64 bundled PNGs because Herdr's text renderer shows many of them (☸️ 🗂️ 🖥️) as line icons.
 - **System notifications.** Herdr's notifications (an agent needs you or finished) go to the desktop's notification center instead of the in-window toast. Clicking one runs its action, so Herdr switches to that agent. To also bring the Herdr window to the front, install the GNOME Shell extension [Activate Window By Title](https://github.com/lucaswerkmeister/activate-window-by-title); without it GNOME on Wayland keeps the window where it is. If the notification can't be posted, the in-window toast is used as before.
 

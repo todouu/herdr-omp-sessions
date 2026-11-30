@@ -5,7 +5,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, checking, props } from "herdr";
+import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, checking, props } from "herdr";
 import { readdir } from "fs/promises";
 
 function find(node, id) {
@@ -136,6 +136,41 @@ const agent = () => {
   const a = props()?.agent;
   return typeof a === "string" && a.trim() ? a.trim() : "omp";
 };
+
+// Prints the Herdr terminal (HC_TERMINAL_ID) of every running omp that has the session file $1
+// open or was started with it (`--resume <file>`), so a click can show that agent instead of
+// resuming the session a second time. A wrapper that `exec`s omp keeps the name omp. /proc fd links
+// are already real paths; $1 may go through a symlinked sessions folder, so it is resolved first.
+const FIND = String.raw`
+want=$(readlink -f "$1") || exit 0
+for p in $(pgrep -x omp); do
+  hit=
+  for a in $(tr '\0' '\n' < /proc/$p/cmdline 2>/dev/null); do
+    [ "$(readlink -f "$a" 2>/dev/null)" = "$want" ] && hit=1 && break
+  done
+  if [ -z "$hit" ]; then
+    for f in /proc/$p/fd/*; do
+      [ "$(readlink "$f" 2>/dev/null)" = "$want" ] && hit=1 && break
+    done
+  fi
+  [ -n "$hit" ] && tr '\0' '\n' < /proc/$p/environ | sed -n 's/^HC_TERMINAL_ID=//p'
+done`;
+
+// An agent in the agents list showing this session: omp sets its terminal title to the session
+// title behind a status glyph ("π 🗂️ HERDR: ..."), in the session's folder. omp does not keep the
+// session file open between writes, so FIND misses idle agents; this catches them. Several sessions
+// can share a title and folder (resumed or forked ones), so only the newest of them counts: the
+// running agent writes its own file last. Same space first.
+function listedAgent(w, s, sessions) {
+  const newest = sessions.find((x) => x.title === s.title && x.cwd === s.cwd);
+  if (newest && newest.path !== s.path) return null;
+  const cwd = new Map(panes().map((p) => [p.terminal, p.cwd]));
+  const hits = agents().filter((a) => {
+    const t = (a.title ?? "").trim();
+    return (t === s.title || t.endsWith(` ${s.title}`)) && cwd.get(a.address) === s.cwd;
+  });
+  return (hits.find((a) => a.space === w.id) ?? hits[0])?.address ?? null;
+}
 
 export default class Spaces extends View {
   init(_props, cx) {
@@ -484,6 +519,23 @@ export default class Spaces extends View {
       .child(div().flex_1().min_w(0).truncate().text_color(color).child(title.slice(emoji.length).trimStart()));
   }
 
+  // Shows the agent already showing this session if there is one (any space): first the omp that
+  // has its file, else one in the agents list with its title and folder. Else resumes it in a new
+  // tab of this space.
+  openSession(w, s, cx) {
+    cx.spawn(async () => {
+      let terminal = null;
+      try {
+        const r = await exec("sh", ["-c", FIND, "sh", s.path]);
+        const live = new Set(agents().map((a) => a.address));
+        if (r.code === 0) terminal = r.stdout.split("\n").map((x) => x.trim()).find((x) => live.has(x)) ?? null;
+      } catch {}
+      terminal ??= listedAgent(w, s, this.sessions);
+      if (terminal) run("agent.focus", { terminal });
+      else run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: [agent(), "--resume", s.path] });
+    });
+  }
+
   sessionRow(w, s, restore, indent, t) {
     const key = `${w.id}:${s.id}`; // the same session can sit under two spaces that share a folder
     const hot = this.hovered === key;
@@ -505,7 +557,7 @@ export default class Spaces extends View {
         else if (this.hovered === key) this.hovered = null;
         cx.notify();
       })
-      .on_click(() => run("tab.new", { space: w.id, name: s.title, folder: s.cwd, argv: [agent(), "--resume", s.path] }))
+      .on_click((_e, cx) => this.openSession(w, s, cx))
       .child(this.sessionTitle(s.title, restore ? t.dim : t.muted))
       .child(hot
         ? div().id(`sess-arch-${w.id}-${s.id}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
